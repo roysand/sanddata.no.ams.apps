@@ -56,12 +56,12 @@ internal class AMSMqttManagedClient : MqttManagedClient, IMqttManagedClient
         Console.WriteLine(
             $"{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.zzz")}:{JsonConvert.SerializeObject(detail)}");
 
-        // _detailRepository.Add(detail);
+        _detailRepository.Add(detail);
 
         if (_counter > _config.MqttConfig.MQTTDelayCountBeforeSaveToDb())
         {
             _counter = 0;
-            // _detailRepository.SaveChangesAsync(new CancellationToken());
+            _detailRepository.SaveChangesAsync(new CancellationToken());
         }
         return Task.CompletedTask;
     }
