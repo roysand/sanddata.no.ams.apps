@@ -15,29 +15,60 @@ internal class AMSMqttManagedClient : MqttManagedClient, IMqttManagedClient
 {
     private readonly IConfig _config;
     private readonly IDetailRepository<Detail> _detailRepository;
+    private readonly ILocationRepository<Location> _locationRepository;
     private readonly ILogger<AMSMqttManagedClient> _logger;
     private readonly IConfiguration _configuration;
+    
+    private readonly SemaphoreSlim _locationLock = new SemaphoreSlim(1, 1);
     private int _counter = 0;
+    private Location? _cacheLocation = null;
 
     public AMSMqttManagedClient(IConfig config
-        , IDetailRepository<Detail> detailRepository, ILogger<AMSMqttManagedClient> logger
+        , IDetailRepository<Detail> detailRepository
+        , ILocationRepository<Location> locationRepository
+        , ILogger<AMSMqttManagedClient> logger
         , IConfiguration configuration) : base(config, logger, configuration)
     {
         _config = config;
         _detailRepository = detailRepository;
+        _locationRepository = locationRepository;
         _logger = logger;
         _configuration = configuration;
         _counter = 0;
     }
 
-    public override Task Save(AMSReaderData data)
-    {
-        if (data.Data == null)
+    public override async Task Save(AMSReaderData data)
+    {        if (data.Data == null)
         {
-            return Task.CompletedTask;
+            _logger.LogWarning("Ignoring MQTT message because deserialization returned null.");
+            return;
+        }
+        // Load once per process lifetime because location is static during runtime
+        if (_cacheLocation != null)
+        {
+            await _locationLock.WaitAsync();
+            try
+            {
+                var locationId = _config.ApplicationSettingsConfig.LocationId();
+
+                    var location = (await _locationRepository.Find(w => w.LocationId == locationId,
+                        CancellationToken.None)).First();
+
+                    if (location == null)
+                    {
+                        _logger.LogWarning("Location not found for id {LocationId}", locationId);
+                        return;
+                    }
+
+                    _cacheLocation = location;
+            }
+            finally
+            {
+                _locationLock.Release();
+            }
         }
 
-        var location = _config.ApplicationSettingsConfig.Location();
+        //var location = _config.ApplicationSettingsConfig.LocationId();
         _counter++;
 
         var detail = new Detail()
@@ -49,7 +80,7 @@ internal class AMSMqttManagedClient : MqttManagedClient, IMqttManagedClient
             ValueStr = "Active power",
             ObisCodeId = ObisCodeId.PowerUsed,
             Unit = "kW",
-            Location = _config.ApplicationSettingsConfig.Location(),
+            Location = _cacheLocation,
             ValueNum = (decimal)data.Data.P / 1000
         };
 
@@ -63,6 +94,7 @@ internal class AMSMqttManagedClient : MqttManagedClient, IMqttManagedClient
             _counter = 0;
             _detailRepository.SaveChangesAsync(new CancellationToken());
         }
-        return Task.CompletedTask;
+
+        return;
     }
 }

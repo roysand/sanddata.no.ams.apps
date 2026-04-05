@@ -25,7 +25,7 @@ var configuration = builder.Configuration
 // builder.Services.AddSystemd();
 builder.Logging.AddConsole();
 
-builder.Services.AddInfrastructure();
+builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddHostedService<MqttBrokerConsumer>();
 
 var app = builder.Build();

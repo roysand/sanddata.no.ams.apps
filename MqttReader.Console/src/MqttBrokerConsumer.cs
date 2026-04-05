@@ -22,6 +22,7 @@ public class MqttBrokerConsumer : BackgroundService
     }
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        
         await _mqttManagedClient.SubscribeAsync(_config.MqttConfig.MQTTTopic());
     }
 }
