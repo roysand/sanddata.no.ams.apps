@@ -51,8 +51,7 @@ internal class AMSMqttManagedClient : MqttManagedClient, IMqttManagedClient
             {
                 var locationId = _config.ApplicationSettingsConfig.LocationId();
 
-                    var location = (await _locationRepository.Find(w => w.LocationId == locationId,
-                        CancellationToken.None)).First();
+                    var location = await _locationRepository.Get(locationId, CancellationToken.None);
 
                     if (location == null)
                     {
